@@ -23,12 +23,17 @@ export class Pad {
   private lastPing = 0;
   private rtcAt = 0;
   private fails = 0; // sockets in a row that closed before the server said anything
+  private rejoinAt = 0;
 
   constructor(private server: string, private room: string, readonly id: string, private relayOnly = false) {
     if (!ID_RE.test(id)) throw new Error('bad player id');
     setInterval(() => {
       const t = performance.now();
-      if (this.slot && t - this.lastPing > 4000) this.onstatus?.({ kind: 'lost' });
+      if (this.slot && t - this.lastPing > 4000) {
+        this.onstatus?.({ kind: 'lost' });
+        // No ping for 4 s but the socket never closed (half-open after a network change): start over.
+        if (t - this.rejoinAt > 4000) { this.rejoinAt = t; this.reconnect(); }
+      }
       // On the relay? Keep retrying WebRTC: the network may have changed (e.g. back on Wi-Fi after mobile data).
       const onRelay = this.dc?.readyState !== 'open' && this.ws?.readyState === WebSocket.OPEN;
       if (this.slot && !this.relayOnly && onRelay && t - this.rtcAt > RTC_RETRY_MS) this.startRtc();
