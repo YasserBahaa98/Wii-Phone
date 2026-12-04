@@ -10,6 +10,7 @@ build/
 .wrangler/
 .dev.vars
 .dev.vars.*
+worker-configuration.d.ts
 
 # Secrets and local env
 .env
@@ -31,3 +32,6 @@ desktop.ini
 # Local TLS certs for dev
 *.pem
 *.key
+
+# Claude Code local settings
+.claude/settings.local.json

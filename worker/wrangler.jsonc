@@ -1,0 +1,13 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "wii-phone-server",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-06-01",
+  "durable_objects": {
+    "bindings": [{ "name": "ROOM", "class_name": "Room" }]
+  },
+  // Free plan only allows SQLite-backed Durable Objects.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  // Secrets (set with `wrangler secret put`, never committed): TURN_KEY_ID, TURN_KEY_API_TOKEN.
+  // Without them the Worker hands out STUN only: direct + relay still work, TURN doesn't.
+}

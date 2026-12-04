@@ -1,0 +1,181 @@
+// Game side. Opens a room, hands out slots 1-4, answers each phone's WebRTC offer,
+// and merges input arriving over WebRTC or the relay into one Player object per slot.
+import { BUTTONS, MAX_MSG, MAX_PLAYERS, makeRoomCode, parsePad, type Button, type HostMsg, type PadMsg, type Quat } from './protocol.ts';
+import { steerOf } from './quat.ts';
+
+export type Path = 'direct' | 'turn' | 'relay';
+
+export interface Player {
+  slot: number; // 1-4
+  id: string;
+  connected: boolean;
+  steer: number; // -1 (left) .. 1 (right)
+  gas: boolean;
+  brake: boolean;
+  action: boolean;
+  quaternion: Quat; // phone rotation since its last recenter, [x, y, z, w]
+  path: Path;
+  rtt: number; // ms round trip, game -> phone -> game; NaN until measured
+}
+
+export const SLOT_COLORS = ['#e63946', '#2a9df4', '#2bb673', '#f4b400'];
+
+type Peer = { pc?: RTCPeerConnection; dc?: RTCDataChannel; ts: number; b: number };
+
+export interface HostOptions {
+  /** Worker URL, e.g. wss://wii-phone-server.you.workers.dev */
+  server: string;
+  /** Controller page URL, e.g. https://wii-phone.pages.dev/ */
+  controller: string;
+}
+
+export class Host {
+  readonly room = makeRoomCode();
+  /** Index 0-3 = slot 1-4. Undefined = never joined. */
+  readonly players: (Player | undefined)[] = Array(MAX_PLAYERS).fill(undefined);
+  onjoin?: (p: Player) => void;
+  onleave?: (p: Player) => void;
+  onpress?: (p: Player, button: Button) => void;
+
+  private ws!: WebSocket;
+  private ice: RTCIceServer[] = [];
+  private peers = new Map<string, Peer>();
+
+  constructor(private opts: HostOptions) {
+    this.connect();
+    setInterval(() => this.tick(), 1000);
+  }
+
+  /** What the QR code encodes: controller page + room + server. */
+  get joinUrl(): string {
+    const u = new URL(this.opts.controller);
+    u.searchParams.set('r', this.room);
+    u.searchParams.set('s', this.opts.server);
+    return u.href;
+  }
+
+  private connect() {
+    const ws = (this.ws = new WebSocket(`${this.opts.server}/room/${this.room}?role=host`));
+    ws.onmessage = (e) => this.fromServer(e.data);
+    ws.onclose = () => setTimeout(() => this.connect(), 1000); // same room; phones on WebRTC never notice
+  }
+
+  private fromServer(data: unknown) {
+    if (typeof data !== 'string' || data.length > MAX_MSG) return;
+    let raw: any;
+    try { raw = JSON.parse(data); } catch { return; }
+    if (raw?.t === 'ice' && Array.isArray(raw.servers)) this.ice = raw.servers;
+    else if (raw?.t === 'gone' && typeof raw.from === 'string') this.gone(raw.from);
+    else if (typeof raw?.from === 'string') {
+      const m = parsePad(raw);
+      if (m) this.handle(raw.from, m);
+    }
+  }
+
+  private send(m: HostMsg, viaRtc = false) {
+    const dc = this.peers.get(m.to)?.dc;
+    if (viaRtc && dc?.readyState === 'open') dc.send(JSON.stringify(m));
+    else if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
+  }
+
+  private player(id: string) {
+    return this.players.find((p) => p?.id === id);
+  }
+
+  private handle(id: string, m: PadMsg) {
+    if (m.t === 'hello') return this.hello(id);
+    const p = this.player(id);
+    const peer = this.peers.get(id);
+    if (!p || !peer) return;
+    switch (m.t) {
+      case 'offer': return void this.answer(id, peer, m.sdp);
+      case 'cand': return void peer.pc?.addIceCandidate(m.c ?? undefined).catch(() => {});
+      case 'pong': p.rtt = Math.round(performance.now() - m.ts); return;
+      case 'in': {
+        if (m.ts <= peer.ts) return; // stale: arrived late on the unordered channel or the relay
+        peer.ts = m.ts;
+        const pressed = m.b & ~peer.b;
+        peer.b = m.b;
+        Object.assign(p, { quaternion: m.q, steer: steerOf(m.q), gas: !!(m.b & 1), brake: !!(m.b & 2), action: !!(m.b & 4) });
+        if (!p.connected) { p.connected = true; this.onjoin?.(p); }
+        for (const [name, bit] of Object.entries(BUTTONS)) if (pressed & bit) this.onpress?.(p, name as Button);
+      }
+    }
+  }
+
+  private hello(id: string) {
+    // Rejoin keeps the slot. New phones take a free slot, else one whose phone has left.
+    let p = this.player(id);
+    if (!p) {
+      let i = this.players.findIndex((x) => !x);
+      if (i < 0) i = this.players.findIndex((x) => !x!.connected);
+      if (i < 0) return this.send({ to: id, t: 'full' });
+      const old = this.players[i];
+      if (old) this.drop(old.id);
+      p = this.players[i] = {
+        slot: i + 1, id, connected: false, steer: 0, gas: false, brake: false, action: false,
+        quaternion: [0, 0, 0, 1], path: 'relay', rtt: NaN,
+      };
+    }
+    this.drop(id);
+    this.peers.set(id, { ts: -Infinity, b: 0 });
+    this.send({ to: id, t: 'slot', slot: p.slot });
+    if (!p.connected) { p.connected = true; this.onjoin?.(p); }
+  }
+
+  private async answer(id: string, peer: Peer, sdp: string) {
+    peer.pc?.close();
+    const pc = (peer.pc = new RTCPeerConnection({ iceServers: this.ice }));
+    pc.onicecandidate = (e) => this.send({ to: id, t: 'cand', c: e.candidate?.toJSON() as any ?? null });
+    pc.ondatachannel = (e) => {
+      peer.dc = e.channel;
+      e.channel.onmessage = (ev) => {
+        if (typeof ev.data !== 'string' || ev.data.length > MAX_MSG) return;
+        let raw: unknown;
+        try { raw = JSON.parse(ev.data); } catch { return; }
+        const m = parsePad(raw);
+        if (m && (m.t === 'in' || m.t === 'pong')) this.handle(id, m);
+      };
+    };
+    try {
+      await pc.setRemoteDescription({ type: 'offer', sdp });
+      await pc.setLocalDescription(await pc.createAnswer());
+      this.send({ to: id, t: 'answer', sdp: pc.localDescription!.sdp });
+    } catch {
+      pc.close(); // phone stays on the relay
+    }
+  }
+
+  private gone(id: string) {
+    const p = this.player(id);
+    this.drop(id);
+    if (p?.connected) { p.connected = false; this.onleave?.(p); }
+  }
+
+  private drop(id: string) {
+    this.peers.get(id)?.pc?.close();
+    this.peers.delete(id);
+  }
+
+  /** Once a second: ping each phone on its live path, and work out which path that is. */
+  private async tick() {
+    for (const p of this.players) {
+      if (!p?.connected) continue;
+      const peer = this.peers.get(p.id);
+      const rtcOpen = peer?.dc?.readyState === 'open';
+      this.send({ to: p.id, t: 'ping', ts: performance.now() }, true);
+      p.path = rtcOpen ? await rtcPath(peer!.pc!) : 'relay';
+    }
+  }
+}
+
+/** 'turn' if the selected ICE pair goes through a TURN server, else 'direct'. */
+async function rtcPath(pc: RTCPeerConnection): Promise<Path> {
+  const stats = await pc.getStats();
+  let pairId: string | undefined;
+  stats.forEach((s) => { if (s.type === 'transport' && s.selectedCandidatePairId) pairId = s.selectedCandidatePairId; });
+  stats.forEach((s) => { if (!pairId && s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pairId = s.id; });
+  const pair = pairId ? stats.get(pairId) : undefined;
+  const types = [stats.get(pair?.localCandidateId)?.candidateType, stats.get(pair?.remoteCandidateId)?.candidateType];
+  return types.includes('relay') ? 'turn' : 'direct';
+}

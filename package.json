@@ -1,0 +1,23 @@
+{
+  "name": "wii-phone",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "worker",
+    "demo"
+  ],
+  "scripts": {
+    "test": "node --experimental-strip-types --no-warnings --test \"packages/*/test/*.test.ts\"",
+    "typecheck": "tsc -p . && npm run types -w worker && tsc -p worker",
+    "dev:worker": "npm run dev -w worker",
+    "dev:controller": "npm run dev -w remote-controller",
+    "dev:demo": "npm run dev -w demo",
+    "deploy:worker": "npm run deploy -w worker",
+    "deploy:controller": "npm run deploy -w remote-controller"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

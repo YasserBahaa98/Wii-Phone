@@ -1,0 +1,13 @@
+{
+  "name": "remote-controller",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5174 --strictPort",
+    "build": "vite build",
+    "deploy": "vite build && wrangler pages deploy dist --project-name wii-phone --branch main"
+  },
+  "dependencies": {
+    "remote-core": "*"
+  }
+}
