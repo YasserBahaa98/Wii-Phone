@@ -8,6 +8,8 @@ export type PadStatus =
   | { kind: 'full' }
   | { kind: 'lost' }; // can't reach the game
 
+const RTC_RETRY_MS = 8000; // long enough for a slow TURN connect to finish first
+
 export class Pad {
   onstatus?: (s: PadStatus) => void;
   slot = 0;
@@ -18,11 +20,16 @@ export class Pad {
   private stopped = false;
   private retry?: ReturnType<typeof setTimeout>;
   private lastPing = 0;
+  private rtcAt = 0;
 
   constructor(private server: string, private room: string, readonly id: string, private relayOnly = false) {
     if (!ID_RE.test(id)) throw new Error('bad player id');
     setInterval(() => {
-      if (this.slot && performance.now() - this.lastPing > 4000) this.onstatus?.({ kind: 'lost' });
+      const t = performance.now();
+      if (this.slot && t - this.lastPing > 4000) this.onstatus?.({ kind: 'lost' });
+      // On the relay? Keep retrying WebRTC: the network may have changed (e.g. back on Wi-Fi after mobile data).
+      const onRelay = this.dc?.readyState !== 'open' && this.ws?.readyState === WebSocket.OPEN;
+      if (this.slot && !this.relayOnly && onRelay && t - this.rtcAt > RTC_RETRY_MS) this.startRtc();
     }, 1000);
     this.connect();
   }
@@ -95,6 +102,7 @@ export class Pad {
   }
 
   private async startRtc() {
+    this.rtcAt = performance.now();
     this.pc?.close();
     const pc = (this.pc = new RTCPeerConnection({ iceServers: this.ice }));
     const dc = pc.createDataChannel('in', { ordered: false, maxRetransmits: 0 });
