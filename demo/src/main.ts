@@ -25,8 +25,8 @@ const views = SLOT_COLORS.map((color, i) => {
   camera.position.set(i * 10, 0, 5);
   const hud = document.createElement('div');
   hud.className = 'hud';
-  hud.style.left = i % 2 ? '50%' : '0';
-  hud.style.top = i < 2 ? '0' : '50%';
+  // Outer corner of each quadrant, so the join card in the middle never covers it.
+  Object.assign(hud.style, i % 2 ? { right: '0', textAlign: 'right' } : { left: '0' }, i < 2 ? { top: '0' } : { bottom: '0', alignContent: 'end' });
   document.body.append(hud);
   return { cube, camera, hud };
 });
