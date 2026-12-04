@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5173 --strictPort"
+    "dev": "vite --port 5173 --strictPort",
+    "build": "vite build",
+    "deploy": "vite build && wrangler deploy"
   },
   "dependencies": {
     "remote-three": "*",
