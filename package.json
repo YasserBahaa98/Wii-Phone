@@ -14,7 +14,8 @@
     "dev:controller": "npm run dev -w remote-controller",
     "dev:demo": "npm run dev -w demo",
     "deploy:worker": "npm run deploy -w worker",
-    "deploy:controller": "npm run deploy -w remote-controller"
+    "deploy:controller": "npm run deploy -w remote-controller",
+    "deploy:demo": "npm run deploy -w demo"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

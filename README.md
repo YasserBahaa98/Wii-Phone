@@ -101,13 +101,15 @@ npm run typecheck
    VITE_SERVER=wss://wii-phone-server.YOU.workers.dev
    VITE_CONTROLLER=https://wii-phone.YOU.workers.dev/
    ```
-   Then run `npm run dev:demo` and open http://localhost:5173 on the laptop.
+   Then either run it locally (`npm run dev:demo`, open http://localhost:5173), or host it:
+   `npm run deploy:demo` builds it with those URLs and deploys a static-assets Worker named `wii-phone-demo`.
+   After that, just open `https://wii-phone-demo.YOU.workers.dev` on the laptop. No terminal is needed on game night.
 
 ### Free-tier limits
 
 - **Durable Objects:** 100,000 requests/day. Relay traffic counts as 1 request per 20 incoming messages. 4 phones on the relay at 30 Hz use the daily cap in about 4.5 hours. Phones on WebRTC (direct or TURN) don't touch it.
 - **TURN:** 1,000 GB/month free. A controller uses roughly 15 MB/hour.
-- **Controller page:** static assets on Workers are free and unlimited.
+- **Controller and demo pages:** static assets on Workers are free and unlimited.
 
 ## iPhone notes
 

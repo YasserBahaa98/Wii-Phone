@@ -1,0 +1,7 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // Static site only (Workers static assets, free). Built with the URLs in demo/.env.local.
+  "name": "wii-phone-demo",
+  "compatibility_date": "2026-06-01",
+  "assets": { "directory": "./dist" }
+}
