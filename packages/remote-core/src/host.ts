@@ -1,26 +1,32 @@
-// Game side. Opens a room, hands out slots 1-4, answers each phone's WebRTC offer,
+// Game side. Opens a room, hands out slots 1-6, answers each phone's WebRTC offer,
 // and merges input arriving over WebRTC or the relay into one Player object per slot.
-import { BUTTONS, MAX_MSG, MAX_PLAYERS, makeRoomCode, parsePad, type Button, type HostMsg, type PadMsg, type Quat } from './protocol.ts';
+import { BUTTONS, MAX_MSG, MAX_PLAYERS, SLOT_COLORS, makeRoomCode, parsePad, type Button, type HostMsg, type PadMsg, type Quat } from './protocol.ts';
 import { steerOf } from './quat.ts';
 
 export type Path = 'direct' | 'turn' | 'relay';
 
 export interface Player {
-  slot: number; // 1-4
+  slot: number; // 1-6
   id: string;
   connected: boolean;
   steer: number; // -1 (left) .. 1 (right)
   gas: boolean;
   brake: boolean;
   action: boolean;
+  drift: boolean;
+  item: boolean;
   quaternion: Quat; // phone rotation since its last recenter, [x, y, z, w]
   path: Path;
   rtt: number; // ms round trip, game -> phone -> game; NaN until measured
 }
 
-export const SLOT_COLORS = ['#e63946', '#2a9df4', '#2bb673', '#f4b400'];
+export { SLOT_COLORS };
 
-type Peer = { pc?: RTCPeerConnection; dc?: RTCDataChannel; ts: number; b: number };
+type Peer = { pc?: RTCPeerConnection; dc?: RTCDataChannel; ts: number; b: number; seen: number };
+
+/** A phone we haven't heard from (not even a pong to the 1 Hz ping) for this long has gone,
+ *  even if its socket never closed cleanly (Wi-Fi blip, iOS suspending Safari). */
+const STALE_MS = 3000;
 
 export interface HostOptions {
   /** Worker URL, e.g. wss://wii-phone-server.you.workers.dev */
@@ -31,7 +37,7 @@ export interface HostOptions {
 
 export class Host {
   readonly room = makeRoomCode();
-  /** Index 0-3 = slot 1-4. Undefined = never joined. */
+  /** Index 0-5 = slot 1-6. Undefined = never joined. */
   readonly players: (Player | undefined)[] = Array(MAX_PLAYERS).fill(undefined);
   onjoin?: (p: Player) => void;
   onleave?: (p: Player) => void;
@@ -87,6 +93,8 @@ export class Host {
     const p = this.player(id);
     const peer = this.peers.get(id);
     if (!p || !peer) return;
+    peer.seen = performance.now();
+    if (!p.connected) { p.connected = true; this.onjoin?.(p); } // back after going quiet
     switch (m.t) {
       case 'offer': return void this.answer(id, peer, m.sdp);
       case 'cand': return void peer.pc?.addIceCandidate(m.c ?? undefined).catch(() => {});
@@ -96,8 +104,7 @@ export class Host {
         peer.ts = m.ts;
         const pressed = m.b & ~peer.b;
         peer.b = m.b;
-        Object.assign(p, { quaternion: m.q, steer: steerOf(m.q), gas: !!(m.b & 1), brake: !!(m.b & 2), action: !!(m.b & 4) });
-        if (!p.connected) { p.connected = true; this.onjoin?.(p); }
+        Object.assign(p, { quaternion: m.q, steer: steerOf(m.q), gas: !!(m.b & 1), brake: !!(m.b & 2), action: !!(m.b & 4), drift: !!(m.b & 8), item: !!(m.b & 16) });
         for (const [name, bit] of Object.entries(BUTTONS)) if (pressed & bit) this.onpress?.(p, name as Button);
       }
     }
@@ -113,12 +120,12 @@ export class Host {
       const old = this.players[i];
       if (old) this.drop(old.id);
       p = this.players[i] = {
-        slot: i + 1, id, connected: false, steer: 0, gas: false, brake: false, action: false,
+        slot: i + 1, id, connected: false, steer: 0, gas: false, brake: false, action: false, drift: false, item: false,
         quaternion: [0, 0, 0, 1], path: 'relay', rtt: NaN,
       };
     }
     this.drop(id);
-    this.peers.set(id, { ts: -Infinity, b: 0 });
+    this.peers.set(id, { ts: -Infinity, b: 0, seen: performance.now() });
     this.send({ to: id, t: 'slot', slot: p.slot });
     if (!p.connected) { p.connected = true; this.onjoin?.(p); }
   }
@@ -149,7 +156,15 @@ export class Host {
   private gone(id: string) {
     const p = this.player(id);
     this.drop(id);
-    if (p?.connected) { p.connected = false; this.onleave?.(p); }
+    if (p?.connected) this.lose(p);
+  }
+
+  /** Mark a phone as gone and let go of its buttons, so nothing is held down (or fires) when it comes back. */
+  private lose(p: Player) {
+    Object.assign(p, { connected: false, steer: 0, gas: false, brake: false, action: false, drift: false, item: false });
+    const peer = this.peers.get(p.id);
+    if (peer) peer.b = 0;
+    this.onleave?.(p);
   }
 
   private drop(id: string) {
@@ -157,11 +172,13 @@ export class Host {
     this.peers.delete(id);
   }
 
-  /** Once a second: ping each phone on its live path, and work out which path that is. */
+  /** Once a second: ping each phone on its live path, work out which path that is, and drop
+   *  phones that have gone quiet. A quiet phone keeps its peer, so its next message brings it back. */
   private async tick() {
     for (const p of this.players) {
-      if (!p?.connected) continue;
-      const peer = this.peers.get(p.id);
+      const peer = p && this.peers.get(p.id);
+      if (p?.connected && peer && performance.now() - peer.seen > STALE_MS) this.lose(p);
+      if (!p || !peer) continue;
       const rtcOpen = peer?.dc?.readyState === 'open';
       this.send({ to: p.id, t: 'ping', ts: performance.now() }, true);
       p.path = rtcOpen ? await rtcPath(peer!.pc!) : 'relay';

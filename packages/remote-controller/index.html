@@ -18,9 +18,12 @@
     .muted { color: #aaa; font-weight: 500; font-size: 15px; max-width: 32em; }
 
     #game { background: color-mix(in srgb, var(--c) 25%, #111); }
-    #game > button { flex: 1; margin: 12px; font-size: 30px; }
-    #brake { background: #444; }
+    #game .col { flex: 1; display: flex; flex-direction: column; }
+    #game .col button { flex: 1; margin: 12px; font-size: 30px; }
+    #game .col button:first-child { flex: 0.7; margin-bottom: 0; font-size: 24px; }
+    #brake, #drift { background: #444; }
     #gas { background: var(--c); }
+    #item { background: color-mix(in srgb, var(--c) 70%, #000); }
     #mid { width: 34%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
     #badge { font-size: 44px; font-weight: 800; color: var(--c); }
     #mid button { width: 100%; padding: 14px; font-size: 20px; }
@@ -45,14 +48,20 @@
   <div id="msg" class="screen center"><p id="msgText"></p></div>
 
   <div id="game" class="screen">
-    <button id="brake">Brake</button>
+    <div class="col">
+      <button id="drift">Drift</button>
+      <button id="brake">Brake</button>
+    </div>
     <div id="mid">
       <div id="badge">…</div>
       <div id="status" class="muted">Connecting…</div>
-      <button id="action">Action</button>
+      <button id="action">Look back</button>
       <button id="recenter">Recenter</button>
     </div>
-    <button id="gas">Gas</button>
+    <div class="col">
+      <button id="item">Item</button>
+      <button id="gas">Gas</button>
+    </div>
   </div>
 
   <script type="module" src="/src/main.ts"></script>

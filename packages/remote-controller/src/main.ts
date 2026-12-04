@@ -1,4 +1,4 @@
-import { BUTTONS, Pad, ROOM_RE, SLOT_COLORS, fromEuler, relative, sidewaysRot, toScreen, type PadStatus, type Quat } from 'remote-core';
+import { BUTTONS, Pad, ROOM_RE, SLOT_COLORS, fromEuler, relative, shouldSend, sidewaysRot, toScreen, type PadStatus, type Quat, type Sent } from 'remote-core';
 
 const $ = (id: string) => document.getElementById(id)!;
 const params = new URLSearchParams(location.search);
@@ -38,7 +38,8 @@ let pad: Pad | undefined;
 let zero: Quat | undefined;
 let now: Quat | undefined;
 let bits = 0;
-let last = 0;
+let last: Sent | undefined;
+let fast = false; // on WebRTC (not the relay)
 
 $('start').onclick = () => {
   // iOS only shows the motion prompt if this is called right here, inside the tap.
@@ -70,9 +71,9 @@ let rot: 90 | -90 = 90;
 
 function sendInput(force: boolean) {
   const t = performance.now();
-  if (!force && t - last < 33) return; // ~30 Hz, paced by sensor events
-  last = t;
   const q: Quat = now && zero ? toScreen(relative(zero, now), rot) : [0, 0, 0, 1];
+  if (!force && !shouldSend(last, q, bits, t, fast)) return; // ~30 Hz direct, ~15 Hz relay, paced by sensor events
+  last = { q, b: bits, t };
   pad?.send({ t: 'in', q, b: bits, ts: t });
 }
 
@@ -92,8 +93,12 @@ $('recenter').onclick = () => {
 };
 
 function render(s: PadStatus) {
-  if (s.kind === 'full') return message('The game is full (4 players).');
+  if (s.kind === 'full') return message('The game is full (6 players).');
+  if (s.kind === 'down')
+    return message("Can't reach the game. Check it's still open on the laptop. If you've played for several hours today, the free daily limit may be used up (it resets at midnight UTC).");
   if (s.kind === 'joined') {
+    fast = s.fast;
+    show('game');
     document.documentElement.style.setProperty('--c', SLOT_COLORS[s.slot - 1]);
     $('badge').textContent = `P${s.slot}`;
   }

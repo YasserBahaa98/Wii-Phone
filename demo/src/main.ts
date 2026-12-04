@@ -1,4 +1,4 @@
-// 2x2 split screen, one cube per phone. Each cube turns with its phone.
+// 3x2 split screen, one cube per phone. Each cube turns with its phone.
 import * as THREE from 'three';
 import { ThreeRemote, SLOT_COLORS } from 'remote-three';
 
@@ -25,8 +25,8 @@ const views = SLOT_COLORS.map((color, i) => {
   camera.position.set(i * 10, 0, 5);
   const hud = document.createElement('div');
   hud.className = 'hud';
-  // Outer corner of each quadrant, so the join card in the middle never covers it.
-  Object.assign(hud.style, i % 2 ? { right: '0', textAlign: 'right' } : { left: '0' }, i < 2 ? { top: '0' } : { bottom: '0', alignContent: 'end' });
+  // Top or bottom edge of each cell, so the join card in the middle never covers it.
+  Object.assign(hud.style, { left: `${(i % 3) * 33.333}%` }, i % 3 === 2 && { textAlign: 'right' }, i < 3 ? { top: '0' } : { bottom: '0', alignContent: 'end' });
   document.body.append(hud);
   return { cube, camera, hud };
 });
@@ -44,12 +44,12 @@ renderer.setAnimationLoop(() => {
     hud.textContent = !p
       ? `P${i + 1}  scan to join`
       : `P${i + 1}  ${p.connected ? p.path : 'left'}  ${Number.isNaN(p.rtt) ? '…' : p.rtt + ' ms'}\n` +
-        `steer ${p.steer >= 0 ? '+' : ''}${p.steer.toFixed(2)}  ${[p.gas && 'GAS', p.brake && 'BRAKE', p.action && 'ACTION'].filter(Boolean).join(' ')}`;
+        `steer ${p.steer >= 0 ? '+' : ''}${p.steer.toFixed(2)}  ${[p.gas && 'GAS', p.brake && 'BRAKE', p.action && 'ACTION', p.drift && 'DRIFT', p.item && 'ITEM'].filter(Boolean).join(' ')}`;
 
-    const x = (i % 2) * (w / 2), y = i < 2 ? h / 2 : 0; // WebGL y is bottom-up
-    renderer.setViewport(x, y, w / 2, h / 2);
-    renderer.setScissor(x, y, w / 2, h / 2);
-    camera.aspect = w / h;
+    const x = (i % 3) * (w / 3), y = i < 3 ? h / 2 : 0; // 3x2 grid; WebGL y is bottom-up
+    renderer.setViewport(x, y, w / 3, h / 2);
+    renderer.setScissor(x, y, w / 3, h / 2);
+    camera.aspect = (w / 3) / (h / 2);
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   });
