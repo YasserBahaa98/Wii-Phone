@@ -89,7 +89,7 @@ npm run typecheck
 1. **Log in once:** `npx wrangler login` and approve in the browser.
 2. **Worker:** `npm run deploy:worker`. Note the URL it prints, e.g. `https://wii-phone-server.YOU.workers.dev`. Your `server` value is the same with `wss://`.
 3. **Controller page:** `npm run deploy:controller`. It builds the page and deploys it as a static-assets Worker named `wii-phone`. Cloudflare now steers new static sites to Workers instead of Pages; it is free either way. Note the `https://wii-phone.YOU.workers.dev` URL it prints. That's your `controller` value.
-4. **TURN (optional, for mobile data; skip it to stay at $0):** Cloudflare asks for a payment card on file before enabling Realtime/TURN. Without it, phones on mobile data use the relay instead, which works but is laggier. in the Cloudflare dashboard go to **Realtime → TURN → Create**, then store the key ID and API token as Worker secrets. Paste them into wrangler's prompt, never into code or chat:
+4. **TURN (optional, for mobile data; skip it to stay at $0):** Cloudflare asks for a payment card on file before enabling Realtime/TURN. Without it, phones on mobile data use the relay instead, which works but is laggier. If you do add one, in the Cloudflare dashboard go to **Realtime → TURN → Create**, then store the key ID and API token as Worker secrets. Paste them into wrangler's prompt, never into code or chat:
    ```sh
    cd worker
    npx wrangler secret put TURN_KEY_ID
