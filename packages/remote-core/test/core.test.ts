@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fromEuler, relative, steerOf, toScreen, mul, conj } from '../src/quat.ts';
+import { fromEuler, relative, steerOf, toScreen, mul, conj, sidewaysRot } from '../src/quat.ts';
 import { parsePad, parseHost, makeRoomCode, ROOM_RE } from '../src/protocol.ts';
 import type { Quat } from '../src/protocol.ts';
 
@@ -26,6 +26,15 @@ test('recenter: relative to a sideways zero pose, a wheel turn reads as steering
   const now = mul(zero, zRot(-30));
   near(steerOf(relative(zero, now)), 30 / 45);
   near(steerOf(relative(zero, zero)), 0);
+});
+
+test('sidewaysRot: which edge is up, steady while steering', () => {
+  const upright = fromEuler(0, 90, 0); // portrait, standing up, screen facing you
+  assert.equal(sidewaysRot(mul(upright, zRot(90)), -90), 90); // turned CCW: top left, right edge up
+  assert.equal(sidewaysRot(mul(upright, zRot(-90)), 90), -90); // turned CW: left edge up
+  assert.equal(sidewaysRot(mul(upright, zRot(90 - 40)), 90), 90); // steering 40° stays put
+  assert.equal(sidewaysRot(upright, -90), -90); // plain portrait: keep previous
+  assert.equal(sidewaysRot(fromEuler(0, 0, 0), 90), 90); // flat on a table: keep previous
 });
 
 test('fromEuler matches single-axis rotations', () => {

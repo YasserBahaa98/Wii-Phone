@@ -116,4 +116,5 @@ npm run typecheck
 - The screen is kept awake (Wake Lock, iOS 18.4+). On older iOS, set Auto-Lock to Never while playing.
 - Locking the phone or switching apps drops the connection. Coming back rejoins the same slot automatically.
 - Low Power Mode can throttle updates. Turn it off while playing.
+- Safari can't lock orientation. If iOS flips to portrait while you steer, the controller rotates itself back to sideways (it follows gravity, not iOS). For the smoothest feel, turn on **Portrait Orientation Lock** in Control Center: the controller then stays sideways and iOS never flips it.
 - Hold the phone sideways like a wheel. Steering is the twist about the screen's axis, so it doesn't matter which way round it's held. Press **Recenter** to set "straight".

@@ -33,6 +33,17 @@ export const toScreen = (q: Quat, screenAngle: number): Quat => {
   return mul(mul(r, q), conj(r));
 };
 
+/**
+ * Which way the phone is held sideways, from gravity alone (no iOS screen-orientation quirks).
+ * 90 = right edge up (top of phone to the left), -90 = left edge up. This is the clockwise
+ * rotation of the "sideways" UI relative to the phone's portrait axes.
+ * Keeps `prev` unless one edge is clearly up, so steering never flips it.
+ */
+export function sidewaysRot(q: Quat, prev: 90 | -90): 90 | -90 {
+  const upX = mul(mul(conj(q), [0, 0, 1, 0]), q)[0]; // world up, in device axes: x component
+  return upX > 0.5 ? 90 : upX < -0.5 ? -90 : prev;
+}
+
 export const STEER_MAX_DEG = 45;
 
 /**

@@ -1,4 +1,4 @@
-import { BUTTONS, Pad, ROOM_RE, SLOT_COLORS, fromEuler, relative, toScreen, type PadStatus, type Quat } from 'remote-core';
+import { BUTTONS, Pad, ROOM_RE, SLOT_COLORS, fromEuler, relative, sidewaysRot, toScreen, type PadStatus, type Quat } from 'remote-core';
 
 const $ = (id: string) => document.getElementById(id)!;
 const params = new URLSearchParams(location.search);
@@ -58,21 +58,22 @@ function begin() {
     if (e.alpha == null || e.beta == null || e.gamma == null) return;
     now = fromEuler(e.alpha, e.beta, e.gamma);
     zero ??= now;
+    const r = sidewaysRot(now, rot);
+    if (r !== rot) document.documentElement.style.setProperty('--rot', `${(rot = r)}deg`);
     sendInput(false);
   });
 }
+
+// Safari can't lock orientation, so when iOS flips to portrait mid-steer we rotate the
+// controller ourselves (CSS, portrait only). `rot` follows gravity, not iOS, so it never flips while steering.
+let rot: 90 | -90 = 90;
 
 function sendInput(force: boolean) {
   const t = performance.now();
   if (!force && t - last < 33) return; // ~30 Hz, paced by sensor events
   last = t;
-  const angle = screenAngle();
-  const q: Quat = now && zero ? toScreen(relative(zero, now), angle) : [0, 0, 0, 1];
+  const q: Quat = now && zero ? toScreen(relative(zero, now), rot) : [0, 0, 0, 1];
   pad?.send({ t: 'in', q, b: bits, ts: t });
-}
-
-function screenAngle(): number {
-  return window.screen.orientation?.angle ?? Number((window as { orientation?: number }).orientation ?? 0);
 }
 
 for (const [name, bit] of Object.entries(BUTTONS)) {

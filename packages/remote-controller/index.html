@@ -27,8 +27,10 @@
     #action { background: #666; }
     button.down { filter: brightness(1.5); transform: scale(0.97); }
 
-    #rotate { position: fixed; inset: 0; z-index: 9; display: none; background: #111; }
-    @media (orientation: portrait) { #game.on ~ #rotate { display: flex; } }
+    /* iOS flips to portrait while you steer; keep the sideways layout by rotating it (--rot set from gravity). */
+    @media (orientation: portrait) {
+      #game { inset: auto; left: 50%; top: 50%; width: 100dvh; height: 100dvw; transform: translate(-50%, -50%) rotate(var(--rot, 90deg)); }
+    }
   </style>
 </head>
 <body>
@@ -51,8 +53,6 @@
     </div>
     <button id="gas">Gas</button>
   </div>
-
-  <div id="rotate" class="center"><p>Turn your phone sideways</p></div>
 
   <script type="module" src="/src/main.ts"></script>
 </body>
