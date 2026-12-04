@@ -31,6 +31,7 @@ V1 SCOPE
 LAYOUT: packages/remote-core, packages/remote-controller, packages/remote-three, worker/, demo/ (2x2 split screen, one cube per phone). Vite + TypeScript, qrcode, wrangler. No frameworks, minimal dependencies.
 
 RULES
+- Use the ponytail skill (/ponytail): smallest complete change, no speculative code, and a small test for non-trivial logic.
 - Validate every incoming message (schema, slot range, room code) at the Worker and in the game.
 - Check APIs against current iOS Safari.
 - Cloudflare: my account exists. When needed, tell me to run `npx wrangler login` and to create a TURN key under Realtime > TURN. Store keys as Wrangler secrets, never in code. Never ask me to paste a token. Ask before each deploy.
