@@ -4,9 +4,11 @@
 export type Quat = [x: number, y: number, z: number, w: number];
 export type Cand = { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null };
 
-export const BUTTONS = { gas: 1, brake: 2, action: 4 } as const;
+export const BUTTONS = { gas: 1, brake: 2, action: 4, drift: 8, item: 16 } as const;
 export type Button = keyof typeof BUTTONS;
-export const MAX_PLAYERS = 4;
+export const MAX_PLAYERS = 6;
+/** One colour per slot, distinct on a TV from a sofa. */
+export const SLOT_COLORS = ['#e63946', '#2a9df4', '#2bb673', '#f4b400', '#9b5de5', '#ff5fa2'];
 
 export const ROOM_RE = /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/; // no vowels, so no rude words
 export const ID_RE = /^[a-z0-9]{8,32}$/;
@@ -48,7 +50,7 @@ export function parsePad(v: unknown): PadMsg | null {
     case 'in': {
       const q = v.q;
       const okQ = Array.isArray(q) && q.length === 4 && q.every((n) => isNum(n) && Math.abs(n) <= 1.0001);
-      const okB = Number.isInteger(v.b) && (v.b as number) >= 0 && (v.b as number) <= 7;
+      const okB = Number.isInteger(v.b) && (v.b as number) >= 0 && (v.b as number) <= 31;
       return okQ && okB && isNum(v.ts) ? { t: 'in', q: q as Quat, b: v.b as number, ts: v.ts } : null;
     }
   }

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromEuler, relative, steerOf, toScreen, mul, conj, sidewaysRot } from '../src/quat.ts';
-import { parsePad, parseHost, makeRoomCode, ROOM_RE } from '../src/protocol.ts';
+import { parsePad, parseHost, makeRoomCode, ROOM_RE, MAX_PLAYERS, BUTTONS, SLOT_COLORS } from '../src/protocol.ts';
+
 import type { Quat } from '../src/protocol.ts';
 
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
@@ -62,7 +63,8 @@ test('parsePad rejects bad input', () => {
     null, 'hi', [], { t: 'nope' },
     { t: 'in', q: [0, 0, 1], b: 0, ts: 1 },
     { t: 'in', q: [0, 0, 0, 2], b: 0, ts: 1 },
-    { t: 'in', q: [0, 0, 0, 1], b: 8, ts: 1 },
+    { t: 'in', q: [0, 0, 0, 1], b: 32, ts: 1 },
+    { t: 'in', q: [0, 0, 0, 1], b: 1.5, ts: 1 },
     { t: 'in', q: [0, 0, 0, NaN], b: 0, ts: 1 },
     { t: 'offer', sdp: '' },
     { t: 'cand', c: { candidate: 5 } },
@@ -70,12 +72,23 @@ test('parsePad rejects bad input', () => {
 });
 
 test('parseHost checks the target id and slot range', () => {
-  assert.deepEqual(parseHost({ to: 'abcdef12', t: 'slot', slot: 4 }), { to: 'abcdef12', t: 'slot', slot: 4 });
-  assert.equal(parseHost({ to: 'abcdef12', t: 'slot', slot: 5 }), null);
+  assert.deepEqual(parseHost({ to: 'abcdef12', t: 'slot', slot: 6 }), { to: 'abcdef12', t: 'slot', slot: 6 });
+  assert.equal(parseHost({ to: 'abcdef12', t: 'slot', slot: 7 }), null);
+  assert.equal(parseHost({ to: 'abcdef12', t: 'slot', slot: 0 }), null);
   assert.equal(parseHost({ to: 'ABC', t: 'full' }), null);
   assert.equal(parseHost({ t: 'full' }), null);
 });
 
 test('room codes match the room pattern', () => {
   for (let i = 0; i < 200; i++) assert.match(makeRoomCode(), ROOM_RE);
+});
+
+test('6 players, 5 buttons', () => {
+  assert.equal(MAX_PLAYERS, 6);
+  assert.equal(SLOT_COLORS.length, 6);
+  assert.deepEqual(BUTTONS, { gas: 1, brake: 2, action: 4, drift: 8, item: 16 });
+  assert.equal(parsePad({ t: 'in', q: [0, 0, 0, 1], b: 31, ts: 1 })?.t, 'in');
+  assert.equal(parsePad({ t: 'in', q: [0, 0, 0, 1], b: 32, ts: 1 }), null);
+  assert.equal(parseHost({ to: 'abcdefgh', t: 'slot', slot: 6 })?.t, 'slot');
+  assert.equal(parseHost({ to: 'abcdefgh', t: 'slot', slot: 7 }), null);
 });

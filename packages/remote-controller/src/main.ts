@@ -92,7 +92,7 @@ $('recenter').onclick = () => {
 };
 
 function render(s: PadStatus) {
-  if (s.kind === 'full') return message('The game is full (4 players).');
+  if (s.kind === 'full') return message('The game is full (6 players).');
   if (s.kind === 'joined') {
     document.documentElement.style.setProperty('--c', SLOT_COLORS[s.slot - 1]);
     $('badge').textContent = `P${s.slot}`;

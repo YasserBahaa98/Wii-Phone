@@ -1,24 +1,26 @@
-// Game side. Opens a room, hands out slots 1-4, answers each phone's WebRTC offer,
+// Game side. Opens a room, hands out slots 1-6, answers each phone's WebRTC offer,
 // and merges input arriving over WebRTC or the relay into one Player object per slot.
-import { BUTTONS, MAX_MSG, MAX_PLAYERS, makeRoomCode, parsePad, type Button, type HostMsg, type PadMsg, type Quat } from './protocol.ts';
+import { BUTTONS, MAX_MSG, MAX_PLAYERS, SLOT_COLORS, makeRoomCode, parsePad, type Button, type HostMsg, type PadMsg, type Quat } from './protocol.ts';
 import { steerOf } from './quat.ts';
 
 export type Path = 'direct' | 'turn' | 'relay';
 
 export interface Player {
-  slot: number; // 1-4
+  slot: number; // 1-6
   id: string;
   connected: boolean;
   steer: number; // -1 (left) .. 1 (right)
   gas: boolean;
   brake: boolean;
   action: boolean;
+  drift: boolean;
+  item: boolean;
   quaternion: Quat; // phone rotation since its last recenter, [x, y, z, w]
   path: Path;
   rtt: number; // ms round trip, game -> phone -> game; NaN until measured
 }
 
-export const SLOT_COLORS = ['#e63946', '#2a9df4', '#2bb673', '#f4b400'];
+export { SLOT_COLORS };
 
 type Peer = { pc?: RTCPeerConnection; dc?: RTCDataChannel; ts: number; b: number };
 
@@ -31,7 +33,7 @@ export interface HostOptions {
 
 export class Host {
   readonly room = makeRoomCode();
-  /** Index 0-3 = slot 1-4. Undefined = never joined. */
+  /** Index 0-5 = slot 1-6. Undefined = never joined. */
   readonly players: (Player | undefined)[] = Array(MAX_PLAYERS).fill(undefined);
   onjoin?: (p: Player) => void;
   onleave?: (p: Player) => void;
@@ -96,7 +98,7 @@ export class Host {
         peer.ts = m.ts;
         const pressed = m.b & ~peer.b;
         peer.b = m.b;
-        Object.assign(p, { quaternion: m.q, steer: steerOf(m.q), gas: !!(m.b & 1), brake: !!(m.b & 2), action: !!(m.b & 4) });
+        Object.assign(p, { quaternion: m.q, steer: steerOf(m.q), gas: !!(m.b & 1), brake: !!(m.b & 2), action: !!(m.b & 4), drift: !!(m.b & 8), item: !!(m.b & 16) });
         if (!p.connected) { p.connected = true; this.onjoin?.(p); }
         for (const [name, bit] of Object.entries(BUTTONS)) if (pressed & bit) this.onpress?.(p, name as Button);
       }
@@ -113,7 +115,7 @@ export class Host {
       const old = this.players[i];
       if (old) this.drop(old.id);
       p = this.players[i] = {
-        slot: i + 1, id, connected: false, steer: 0, gas: false, brake: false, action: false,
+        slot: i + 1, id, connected: false, steer: 0, gas: false, brake: false, action: false, drift: false, item: false,
         quaternion: [0, 0, 0, 1], path: 'relay', rtt: NaN,
       };
     }
