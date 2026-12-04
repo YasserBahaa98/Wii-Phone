@@ -1,63 +1,120 @@
 # Wii-Phone
 
-Turn iPhones into Wii-remote-style controllers for browser games. Scan a QR code, tap Start, tilt to steer. Nothing to install on the phone.
+Turn iPhones into Wii-remote-style controllers for browser games. Scan a QR code, tap Start, tilt to steer. Nothing to install on the phone, and it runs on Cloudflare's free tier.
 
-> **Status:** planning. No code yet. The v1 build brief is in [docs/GOAL.md](docs/GOAL.md).
+> **Status:** v1. Tilt + buttons, 1–4 players. Pointing/aiming and haptics come later.
 
-## The idea
+## Use it in a game (ThreeJS)
 
-One laptop runs the game in a browser. Up to 4 friends scan a QR code on the screen, and their iPhones become controllers: tilt to steer, thumbs on on-screen buttons. The first target is a 4-player split-screen racing game, but the package is meant to drop into any game.
+```ts
+import { ThreeRemote } from 'remote-three';
+const remote = new ThreeRemote({ server: 'wss://wii-phone-server.YOU.workers.dev', controller: 'https://wii-phone.YOU.workers.dev/' });
+document.body.append(remote.qr()); // QR code + room code; players scan it
+```
+
+Then read players in your game loop:
+
+```ts
+const p = remote.players[0];          // slot 1; players[0..3], undefined until someone joins
+if (p?.connected) {
+  car.steer = p.steer;                // -1 left .. 1 right
+  car.throttle = p.gas ? 1 : p.brake ? -1 : 0;
+  remote.quaternion(1, mesh.quaternion); // phone rotation since recenter
+}
+remote.onjoin = (p) => {};            // also onleave, onpress(p, 'gas' | 'brake' | 'action')
+```
+
+Each `Player` has `slot`, `connected`, `steer`, `gas`, `brake`, `action`, `quaternion` (`[x, y, z, w]`), `path` (`'direct' | 'turn' | 'relay'`) and `rtt` (ms).
+
+To pull the package into another game until it's on npm, point at this repo's folders:
+
+```json
+"dependencies": {
+  "remote-core": "file:../Wii-Phone/packages/remote-core",
+  "remote-three": "file:../Wii-Phone/packages/remote-three",
+  "three": "^0.187.0"
+}
+```
 
 ## How it works
 
 ```
 iPhone Safari (controller page)            Laptop browser (your game)
-  tilt + buttons, ~20–30 Hz      ──────▶     remote-three adapter
-                                             per-player: steer, buttons, quaternion
-        connection, tried in order:
-        1. direct WebRTC DataChannel   (same home Wi-Fi, lowest lag)
-        2. Cloudflare TURN             (phones on mobile data)
-        3. WebSocket relay             (fallback when nothing else opens)
+  tilt + buttons, ~30 Hz          ──────▶    Host / ThreeRemote
+                                             per-player steer, buttons, quaternion
+  Input goes over the relay at once, then switches to WebRTC when it opens:
+    1. direct WebRTC DataChannel   (same home Wi-Fi, lowest lag)
+    2. via Cloudflare TURN         (phones on mobile data)
+    3. WebSocket relay             (when WebRTC can't connect at all)
 
-Pairing, relay and TURN credentials: one Cloudflare Worker + Durable Object (free tier)
+Pairing, relay and TURN credentials: one Cloudflare Worker + Durable Object per room.
 ```
-
-## Where it's meant to work
 
 | Scenario | Path | Feel |
 |---|---|---|
-| At home, everyone on the same Wi-Fi (main case) | Direct WebRTC | Low lag |
-| Guest/mesh Wi-Fi that isolates devices | Relay | Slightly laggier |
+| At home, everyone on the same Wi-Fi (main case) | direct | Low lag |
+| Guest/mesh Wi-Fi that isolates devices | TURN or relay | Slightly laggier |
 | Out: laptop on a Personal Hotspot, phones on mobile data | TURN or relay | Playable, noticeably laggier |
 
-An iPhone Personal Hotspot does not let connected devices talk to each other, so the out-of-house case always goes through the internet.
+An iPhone Personal Hotspot doesn't let connected devices reach each other, so the out-of-house case always goes through the internet.
 
-## Constraints
-
-- **iPhone only**, via Safari. No native app.
-- **$0**: Cloudflare free tier only.
-- **ThreeJS first**, Godot later. The phone page and message format stay engine-neutral.
-- **v1 inputs**: tilt and buttons. Pointing/aiming and haptics come later.
-
-## Planned layout
+## Repo layout
 
 ```
-packages/
-  remote-core/         transport interface, rooms, message schema
-  remote-controller/   the iPhone page
-  remote-three/        ThreeJS adapter
-worker/                Cloudflare Worker + Durable Object
-demo/                  2×2 split-screen demo, one cube per phone
+packages/remote-core/        protocol + validation, quaternion maths, Host (game side), Pad (phone side)
+packages/remote-controller/  the iPhone page (Vite, ~5 kB)
+packages/remote-three/       ThreeJS adapter: ThreeRemote, QR join card
+worker/                      Cloudflare Worker + Durable Object
+demo/                        2x2 split screen, one cube per phone, shows path + latency
 ```
 
-## Requirements
+## Run it locally (no phone, no deploy)
 
-- Node 20+ and npm
-- A free Cloudflare account (for the Worker, Pages and TURN)
-- iPhone on iOS 18.4+ recommended (screen wake lock). On older iOS, set Auto-Lock to Never while playing.
+```sh
+npm install
+npm run dev:worker       # ws://localhost:8787
+npm run dev:controller   # http://localhost:5174
+npm run dev:demo         # http://localhost:5173
+```
+
+Open the demo, then click the QR card to open a controller in a new tab. Add `&relay` to a controller URL to force it onto the relay. Desktop browsers have no motion sensors, so only the buttons do anything. A real iPhone needs the deployed (HTTPS) version.
+
+```sh
+npm test          # protocol + steering maths
+npm run typecheck
+```
+
+## Deploy (Cloudflare free tier)
+
+1. **Log in once:** `npx wrangler login` and approve in the browser.
+2. **Worker:** `npm run deploy:worker`. Note the URL it prints, e.g. `https://wii-phone-server.YOU.workers.dev`. Your `server` value is the same with `wss://`.
+3. **Controller page:** `npm run deploy:controller`. It builds the page and deploys it as a static-assets Worker named `wii-phone`. Cloudflare now steers new static sites to Workers instead of Pages; it is free either way. Note the `https://wii-phone.YOU.workers.dev` URL it prints. That's your `controller` value.
+4. **TURN (optional, for mobile data; skip it to stay at $0):** Cloudflare asks for a payment card on file before enabling Realtime/TURN. Without it, phones on mobile data use the relay instead, which works but is laggier. If you do add one, in the Cloudflare dashboard go to **Realtime → TURN → Create**, then store the key ID and API token as Worker secrets. Paste them into wrangler's prompt, never into code or chat:
+   ```sh
+   cd worker
+   npx wrangler secret put TURN_KEY_ID
+   npx wrangler secret put TURN_KEY_API_TOKEN
+   ```
+   Without them the Worker hands out STUN only. Home Wi-Fi and the relay still work.
+5. **Demo:** create `demo/.env.local` (git-ignored):
+   ```
+   VITE_SERVER=wss://wii-phone-server.YOU.workers.dev
+   VITE_CONTROLLER=https://wii-phone.YOU.workers.dev/
+   ```
+   Then run `npm run dev:demo` and open http://localhost:5173 on the laptop.
+
+### Free-tier limits
+
+- **Durable Objects:** 100,000 requests/day. Relay traffic counts as 1 request per 20 incoming messages. 4 phones on the relay at 30 Hz use the daily cap in about 4.5 hours. Phones on WebRTC (direct or TURN) don't touch it.
+- **TURN:** 1,000 GB/month free. A controller uses roughly 15 MB/hour.
+- **Controller page:** static assets on Workers are free and unlimited.
 
 ## iPhone notes
 
-- Motion access needs a tap on a top-level HTTPS page, so the controller always starts with a "Tap to start" screen.
-- Safari can't lock screen orientation; the page handles the sideways grip itself.
-- Low Power Mode can throttle updates and force the screen to lock. Turn it off while playing.
+- Safari only. The controller must be opened from the QR code (top-level HTTPS page). Motion access is asked on the "Tap to start" button.
+- If motion access was denied, quit Safari and open the link again.
+- The screen is kept awake (Wake Lock, iOS 18.4+). On older iOS, set Auto-Lock to Never while playing.
+- Locking the phone or switching apps drops the connection. Coming back rejoins the same slot automatically.
+- Low Power Mode can throttle updates. Turn it off while playing.
+- Safari can't lock orientation. If iOS flips to portrait while you steer, the controller rotates itself back to sideways (it follows gravity, not iOS). For the smoothest feel, turn on **Portrait Orientation Lock** in Control Center: the controller then stays sideways and iOS never flips it.
+- Hold the phone sideways like a wheel. Steering is the twist about the screen's axis, so it doesn't matter which way round it's held. Press **Recenter** to set "straight".

@@ -1,0 +1,7 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // Static site only (Workers static assets, free). Cloudflare now steers new projects here instead of Pages.
+  "name": "wii-phone",
+  "compatibility_date": "2026-06-01",
+  "assets": { "directory": "./dist" }
+}

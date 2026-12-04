@@ -1,0 +1,16 @@
+{
+  "name": "remote-three",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "remote-core": "*"
+  },
+  "peerDependencies": {
+    "three": ">=0.150.0"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.6"
+  }
+}

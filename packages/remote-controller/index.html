@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#111" />
+  <title>Wii-Phone</title>
+  <style>
+    :root { --c: #555; }
+    * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; background: #111; color: #fff; font: 600 18px/1.3 system-ui, -apple-system, sans-serif; overflow: hidden; touch-action: none; }
+    .screen { position: fixed; inset: 0; display: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+    .screen.on { display: flex; }
+    .center { flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 16px; padding: 24px; }
+    button { font: inherit; color: #fff; border: 0; border-radius: 18px; background: #333; touch-action: none; }
+    #start { font-size: 26px; padding: 22px 48px; background: #2a9df4; }
+    .muted { color: #aaa; font-weight: 500; font-size: 15px; max-width: 32em; }
+
+    #game { background: color-mix(in srgb, var(--c) 25%, #111); }
+    #game > button { flex: 1; margin: 12px; font-size: 30px; }
+    #brake { background: #444; }
+    #gas { background: var(--c); }
+    #mid { width: 34%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+    #badge { font-size: 44px; font-weight: 800; color: var(--c); }
+    #mid button { width: 100%; padding: 14px; font-size: 20px; }
+    #action { background: #666; }
+    button.down { filter: brightness(1.5); transform: scale(0.97); }
+
+    /* iOS flips to portrait while you steer; keep the sideways layout by rotating it (--rot set from gravity). */
+    @media (orientation: portrait) {
+      #game { inset: auto; left: 50%; top: 50%; width: 100dvh; height: 100dvw; transform: translate(-50%, -50%) rotate(var(--rot, 90deg)); }
+    }
+  </style>
+</head>
+<body>
+  <div id="intro" class="screen center on">
+    <h1>Wii-Phone</h1>
+    <button id="start">Tap to start</button>
+    <p class="muted">Hold the phone sideways like a steering wheel. When asked, allow motion access.</p>
+    <p class="muted">Tip: turn on <b>Portrait Orientation Lock</b> in Control Center (swipe down from the top-right, tap the lock). The controller still shows sideways, and iOS stops re-rotating it while you steer.</p>
+    <p class="muted" id="hint" hidden>Your iOS can't keep the screen awake. Set Settings → Display &amp; Brightness → Auto-Lock → Never while playing.</p>
+  </div>
+
+  <div id="msg" class="screen center"><p id="msgText"></p></div>
+
+  <div id="game" class="screen">
+    <button id="brake">Brake</button>
+    <div id="mid">
+      <div id="badge">…</div>
+      <div id="status" class="muted">Connecting…</div>
+      <button id="action">Action</button>
+      <button id="recenter">Recenter</button>
+    </div>
+    <button id="gas">Gas</button>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

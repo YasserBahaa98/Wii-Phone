@@ -1,0 +1,8 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "worker", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:worker"], "port": 8787 },
+    { "name": "controller", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:controller"], "port": 5174 },
+    { "name": "demo", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:demo"], "port": 5173 }
+  ]
+}
