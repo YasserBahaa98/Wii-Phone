@@ -8,7 +8,7 @@ Turn iPhones into Wii-remote-style controllers for browser games. Scan a QR code
 
 ```ts
 import { ThreeRemote } from 'remote-three';
-const remote = new ThreeRemote({ server: 'wss://wii-phone-server.YOU.workers.dev', controller: 'https://wii-phone.pages.dev/' });
+const remote = new ThreeRemote({ server: 'wss://wii-phone-server.YOU.workers.dev', controller: 'https://wii-phone.YOU.workers.dev/' });
 document.body.append(remote.qr()); // QR code + room code; players scan it
 ```
 
@@ -88,12 +88,7 @@ npm run typecheck
 
 1. **Log in once:** `npx wrangler login` and approve in the browser.
 2. **Worker:** `npm run deploy:worker`. Note the URL it prints, e.g. `https://wii-phone-server.YOU.workers.dev`. Your `server` value is the same with `wss://`.
-3. **Controller page (Pages):**
-   ```sh
-   npx wrangler pages project create wii-phone --production-branch main
-   npm run deploy:controller
-   ```
-   Note the `https://….pages.dev` URL it prints. That's your `controller` value.
+3. **Controller page:** `npm run deploy:controller`. It builds the page and deploys it as a static-assets Worker named `wii-phone`. Cloudflare now steers new static sites to Workers instead of Pages; it is free either way. Note the `https://wii-phone.YOU.workers.dev` URL it prints. That's your `controller` value.
 4. **TURN (optional, for mobile data):** in the Cloudflare dashboard go to **Realtime → TURN → Create**, then store the key ID and API token as Worker secrets. Paste them into wrangler's prompt, never into code or chat:
    ```sh
    cd worker
@@ -104,7 +99,7 @@ npm run typecheck
 5. **Demo:** create `demo/.env.local` (git-ignored):
    ```
    VITE_SERVER=wss://wii-phone-server.YOU.workers.dev
-   VITE_CONTROLLER=https://wii-phone.pages.dev/
+   VITE_CONTROLLER=https://wii-phone.YOU.workers.dev/
    ```
    Then run `npm run dev:demo` and open http://localhost:5173 on the laptop.
 
@@ -112,7 +107,7 @@ npm run typecheck
 
 - **Durable Objects:** 100,000 requests/day. Relay traffic counts as 1 request per 20 incoming messages. 4 phones on the relay at 30 Hz use the daily cap in about 4.5 hours. Phones on WebRTC (direct or TURN) don't touch it.
 - **TURN:** 1,000 GB/month free. A controller uses roughly 15 MB/hour.
-- **Pages:** static hosting, no practical limit for this.
+- **Controller page:** static assets on Workers are free and unlimited.
 
 ## iPhone notes
 

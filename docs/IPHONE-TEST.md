@@ -1,6 +1,6 @@
 # iPhone test checklist (v1)
 
-Run after the Worker and Pages are deployed and `demo/.env.local` is set. Laptop: `npm run dev:demo`, open http://localhost:5173 in Chrome.
+Run after both Workers are deployed and `demo/.env.local` is set. Laptop: `npm run dev:demo`, open http://localhost:5173 in Chrome.
 
 ## 1. One phone on home Wi-Fi
 1. Laptop and iPhone on the same home Wi-Fi.
