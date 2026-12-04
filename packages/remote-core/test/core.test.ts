@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromEuler, relative, steerOf, toScreen, mul, conj, sidewaysRot } from '../src/quat.ts';
+import { shouldSend } from '../src/pace.ts';
 import { parsePad, parseHost, makeRoomCode, ROOM_RE, MAX_PLAYERS, BUTTONS, SLOT_COLORS } from '../src/protocol.ts';
 
 import type { Quat } from '../src/protocol.ts';
@@ -91,4 +92,17 @@ test('6 players, 5 buttons', () => {
   assert.equal(parsePad({ t: 'in', q: [0, 0, 0, 1], b: 32, ts: 1 }), null);
   assert.equal(parseHost({ to: 'abcdefgh', t: 'slot', slot: 6 })?.t, 'slot');
   assert.equal(parseHost({ to: 'abcdefgh', t: 'slot', slot: 7 }), null);
+});
+
+test('shouldSend paces 30 Hz direct, 15 Hz relay, buttons immediately', () => {
+  const q: Quat = [0, 0, 0, 1];
+  const last = { q, b: 0, t: 1000 };
+  assert.equal(shouldSend(undefined, q, 0, 0, true), true);
+  assert.equal(shouldSend(last, q, 1, 1001, false), true); // button change: now
+  assert.equal(shouldSend(last, [0, 0, 0.1, 0.995], 0, 1020, true), false); // < 33 ms
+  assert.equal(shouldSend(last, [0, 0, 0.1, 0.995], 0, 1034, true), true);
+  assert.equal(shouldSend(last, [0, 0, 0.1, 0.995], 0, 1050, false), false); // relay < 66 ms
+  assert.equal(shouldSend(last, [0, 0, 0.1, 0.995], 0, 1067, false), true);
+  assert.equal(shouldSend(last, [0, 0, 0.001, 1], 0, 1100, false), false); // relay, < 0.5° change
+  assert.equal(shouldSend(last, [0, 0, 0.001, 1], 0, 1100, true), true); // direct: no deadband
 });
