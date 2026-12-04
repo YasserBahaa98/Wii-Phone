@@ -47,9 +47,9 @@ Report back: did all of them join and steer their own cube? Write down the path 
 
 | Test | Result | Notes |
 |---|---|---|
-| 1. One phone, Wi-Fi | | |
+| 1. One phone, Wi-Fi | Pass | iPhone 13, iOS 26.6.1. Motion prompt shown, P1 connected over Wi-Fi (direct). UI now stays sideways when iOS flips to portrait. |
 | 2. Lock / unlock | | |
 | 3. Screen awake | | |
-| 4. Forced relay | | |
-| 5. Mobile data | | |
+| 4. Forced relay | Pass | Turning off Wi-Fi moved the phone to the relay; still playable. |
+| 5. Mobile data | Partial | Works over the relay. TURN key not set up yet, so the TURN path is untested. Back on Wi-Fi it now returns to direct (fixed retry bug). |
 | 6. Four phones | | |
