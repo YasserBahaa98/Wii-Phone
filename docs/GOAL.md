@@ -37,7 +37,7 @@ RULES
 - Cloudflare: my account exists. When needed, tell me to run `npx wrangler login` and to create a TURN key under Realtime > TURN. Store keys as Wrangler secrets, never in code. Never ask me to paste a token. Ask before each deploy.
 - The repo is public: no secrets or personal data in commits.
 - Git: commit and push freely on feature branches, and open PRs with a short why / what / risks description. Don't merge.
-- I test on my iPhone. Give me exact steps and tell me what to report back.
+- I test on my iPhone 13, iOS 26.6.1. Give me exact steps and tell me what to report back.
 
 DONE
 - 4 iPhones on home Wi-Fi join via QR, and each steers its own cube.
