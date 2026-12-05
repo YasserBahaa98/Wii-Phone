@@ -1,6 +1,6 @@
 // Game side. Opens a room, hands out slots 1-6, answers each phone's WebRTC offer,
 // and merges input arriving over WebRTC or the relay into one Player object per slot.
-import { BUTTONS, MAX_MSG, MAX_PLAYERS, SLOT_COLORS, makeRoomCode, parsePad, type Button, type HostMsg, type PadMsg, type Quat } from './protocol.ts';
+import { BUTTONS, MAX_MSG, MAX_PLAYERS, SLOT_COLORS, makeRoomCode, parseLayout, parsePad, type Button, type HostMsg, type Layout, type PadMsg, type Quat } from './protocol.ts';
 import { steerOf } from './quat.ts';
 
 export type Path = 'direct' | 'turn' | 'relay';
@@ -15,6 +15,8 @@ export interface Player {
   action: boolean;
   drift: boolean;
   item: boolean;
+  camera: boolean;
+  flick: boolean; // the phone was just jabbed (held for a moment)
   quaternion: Quat; // phone rotation since its last recenter, [x, y, z, w]
   path: Path;
   rtt: number; // ms round trip, game -> phone -> game; NaN until measured
@@ -33,6 +35,8 @@ export interface HostOptions {
   server: string;
   /** Controller page URL, e.g. https://wii-phone.pages.dev/ */
   controller: string;
+  /** This game's own controller layout and sounds, sent to every phone as it joins. Omit for the default layout. */
+  layout?: Layout;
 }
 
 export class Host {
@@ -47,7 +51,11 @@ export class Host {
   private ice: RTCIceServer[] = [];
   private peers = new Map<string, Peer>();
 
-  constructor(private opts: HostOptions) {
+  private opts: HostOptions;
+
+  constructor(opts: HostOptions) {
+    this.opts = opts;
+    if (opts.layout && !parseLayout(opts.layout)) throw new Error('bad controller layout');
     this.connect();
     setInterval(() => this.tick(), 1000);
   }
@@ -104,7 +112,7 @@ export class Host {
         peer.ts = m.ts;
         const pressed = m.b & ~peer.b;
         peer.b = m.b;
-        Object.assign(p, { quaternion: m.q, steer: steerOf(m.q), gas: !!(m.b & 1), brake: !!(m.b & 2), action: !!(m.b & 4), drift: !!(m.b & 8), item: !!(m.b & 16) });
+        Object.assign(p, { quaternion: m.q, steer: steerOf(m.q), gas: !!(m.b & 1), brake: !!(m.b & 2), action: !!(m.b & 4), drift: !!(m.b & 8), item: !!(m.b & 16), camera: !!(m.b & 32), flick: !!(m.b & 64) });
         for (const [name, bit] of Object.entries(BUTTONS)) if (pressed & bit) this.onpress?.(p, name as Button);
       }
     }
@@ -120,13 +128,14 @@ export class Host {
       const old = this.players[i];
       if (old) this.drop(old.id);
       p = this.players[i] = {
-        slot: i + 1, id, connected: false, steer: 0, gas: false, brake: false, action: false, drift: false, item: false,
+        slot: i + 1, id, connected: false, steer: 0, gas: false, brake: false, action: false, drift: false, item: false, camera: false, flick: false,
         quaternion: [0, 0, 0, 1], path: 'relay', rtt: NaN,
       };
     }
     this.drop(id);
     this.peers.set(id, { ts: -Infinity, b: 0, seen: performance.now() });
     this.send({ to: id, t: 'slot', slot: p.slot });
+    if (this.opts.layout) this.send({ to: id, t: 'layout', layout: this.opts.layout });
     if (!p.connected) { p.connected = true; this.onjoin?.(p); }
   }
 
@@ -161,10 +170,22 @@ export class Host {
 
   /** Mark a phone as gone and let go of its buttons, so nothing is held down (or fires) when it comes back. */
   private lose(p: Player) {
-    Object.assign(p, { connected: false, steer: 0, gas: false, brake: false, action: false, drift: false, item: false });
+    Object.assign(p, { connected: false, steer: 0, gas: false, brake: false, action: false, drift: false, item: false, camera: false, flick: false });
     const peer = this.peers.get(p.id);
     if (peer) peer.b = 0;
     this.onleave?.(p);
+  }
+
+  /** Play one of the layout's sounds on player `slot`'s phone (fast path when there is one; dropped if the phone is away). */
+  sfx(slot: number, name: string) {
+    const p = this.players[slot - 1];
+    if (p?.connected) this.send({ to: p.id, t: 'sfx', name }, true);
+  }
+
+  /** Set the steady tone on player `slot`'s phone: f Hz (0-2000), gain 0-0.5 (0 = silent). Call at a few Hz at most. */
+  hum(slot: number, f: number, g: number) {
+    const p = this.players[slot - 1];
+    if (p?.connected) this.send({ to: p.id, t: 'hum', f: Math.max(0, Math.min(2000, f)), g: Math.max(0, Math.min(0.5, g)) }, true);
   }
 
   private drop(id: string) {
