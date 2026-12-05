@@ -31,7 +31,7 @@
     button.down { filter: brightness(1.5); transform: scale(0.97); }
     /* A game's own layout: buttons placed in % of the sideways screen. */
     #game.custom > .col, #game.custom > #mid { display: none; }
-    #game.custom .lb { position: absolute; margin: 0; padding: 4px; font-size: clamp(14px, 5vh, 30px); line-height: 1.1; }
+    #game.custom .lb { position: absolute; margin: 0; padding: 4px 10px; font-size: 30px; line-height: 1.1; white-space: nowrap; overflow: hidden; } /* fitLabels() shrinks each to its button */
     #game.custom #top { position: absolute; left: 34%; right: 34%; top: 2%; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
     #game.custom #top #badge { font-size: 34px; line-height: 1; }
 

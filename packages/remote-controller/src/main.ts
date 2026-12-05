@@ -10,6 +10,7 @@ const okServer = /^wss:\/\/[\w.-]+(:\d+)?$/.test(server) || /^ws:\/\/(localhost|
 
 function show(id: 'intro' | 'msg' | 'game') {
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id);
+  if (id === 'game') fitLabels(); // labels can only be measured while the buttons are on screen
 }
 function message(text: string) {
   $('msgText').textContent = text;
@@ -140,8 +141,19 @@ function applyLayout(l: Layout) {
     game.append(el);
   }
   sounds = l.sounds ?? {};
+  fitLabels();
   refresh(); // fingers already down keep their buttons (a rejoin mid-race sends the layout again)
 }
+
+/** Shrink each layout button's label until it fits inside the button (small buttons, long words). */
+function fitLabels() {
+  for (const el of game.querySelectorAll<HTMLElement>('.lb')) {
+    let size = 30;
+    el.style.fontSize = `${size}px`;
+    while (size > 9 && (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight)) el.style.fontSize = `${--size}px`;
+  }
+}
+addEventListener('resize', fitLabels); // turning the phone changes the button sizes
 
 function render(s: PadStatus) {
   if (s.kind !== 'joined') setHum(0, 0); // the game is gone: don't leave its engine droning
