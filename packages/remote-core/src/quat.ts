@@ -56,3 +56,24 @@ export function steerOf(q: Quat, maxDeg = STEER_MAX_DEG): number {
   if (a < -Math.PI) a += 2 * Math.PI;
   return Math.max(-1, Math.min(1, -a / (maxDeg * RAD)));
 }
+
+/** Tilt of the phone's top edge towards (+) or away from (-) you, in screen axes (x right, y up, z towards you). Ignores wheel turns. */
+export function pitchOf(q: Quat): number {
+  const up = mul(mul(q, [0, 1, 0, 0]), conj(q)); // screen-up, rotated
+  return Math.asin(Math.max(-1, Math.min(1, up[2])));
+}
+
+/** A flick: the phone jabbed (pitched) faster than 5 rad/s. Fires once, then rests 500 ms. */
+export class Flick {
+  private last?: { p: number; t: number };
+  private restUntil = 0;
+  /** Feed every orientation reading (screen-axis quaternion, ms). True on the reading that completes a flick. */
+  feed(q: Quat, t: number): boolean {
+    const p = pitchOf(q), prev = this.last;
+    this.last = { p, t };
+    if (!prev || t <= prev.t || t - prev.t > 100 || t < this.restUntil) return false;
+    if (Math.abs(p - prev.p) / ((t - prev.t) / 1000) < 5) return false;
+    this.restUntil = t + 500;
+    return true;
+  }
+}

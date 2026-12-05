@@ -1,6 +1,6 @@
 // Phone side. Talks to the room over the Worker socket straight away (that's the relay),
 // tries WebRTC in parallel, and switches input to the DataChannel the moment it opens.
-import { ID_RE, type HostMsg, type PadMsg } from './protocol.ts';
+import { ID_RE, parseHost, type HostMsg, type Layout, type PadMsg } from './protocol.ts';
 
 export type PadStatus =
   | { kind: 'connecting' }
@@ -13,6 +13,10 @@ const RTC_RETRY_MS = 8000; // long enough for a slow TURN connect to finish firs
 
 export class Pad {
   onstatus?: (s: PadStatus) => void;
+  /** The game's own layout and sounds (arrives after joining; never for games that use the default). */
+  onlayout?: (l: Layout) => void;
+  onsfx?: (name: string) => void;
+  onhum?: (f: number, g: number) => void;
   slot = 0;
   private ws?: WebSocket;
   private pc?: RTCPeerConnection;
@@ -25,7 +29,13 @@ export class Pad {
   private fails = 0; // sockets in a row that closed before the server said anything
   private rejoinAt = 0;
 
-  constructor(private server: string, private room: string, readonly id: string, private relayOnly = false) {
+  private server: string;
+  private room: string;
+  readonly id: string;
+  private relayOnly: boolean;
+
+  constructor(server: string, room: string, id: string, relayOnly = false) {
+    this.server = server; this.room = room; this.id = id; this.relayOnly = relayOnly;
     if (!ID_RE.test(id)) throw new Error('bad player id');
     setInterval(() => {
       const t = performance.now();
@@ -81,11 +91,18 @@ export class Pad {
     };
   }
 
-  private onMsg(m: HostMsg | { t: 'ice'; servers: RTCIceServer[] }, via: 'ws' | 'rtc') {
+  private onMsg(raw: any, via: 'ws' | 'rtc') {
+    if (raw?.t === 'ice') {
+      this.ice = Array.isArray(raw.servers) ? raw.servers : [];
+      return this.sendWs({ t: 'hello' });
+    }
+    // Everything from the game is checked here too (the fast path doesn't pass the Worker).
+    const m = parseHost({ ...raw, to: this.id });
+    if (!m) return;
     switch (m.t) {
-      case 'ice':
-        this.ice = m.servers;
-        return this.sendWs({ t: 'hello' });
+      case 'layout': return this.onlayout?.(m.layout);
+      case 'sfx': return this.onsfx?.(m.name);
+      case 'hum': return this.onhum?.(m.f, m.g);
       case 'slot':
         this.slot = m.slot;
         this.lastPing = performance.now();

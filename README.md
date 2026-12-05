@@ -24,7 +24,26 @@ if (p?.connected) {
 remote.onjoin = (p) => {};            // also onleave, onpress(p, 'gas' | 'brake' | 'action')
 ```
 
-Each `Player` has `slot`, `connected`, `steer`, `gas`, `brake`, `action`, `quaternion` (`[x, y, z, w]`), `path` (`'direct' | 'turn' | 'relay'`) and `rtt` (ms).
+Each `Player` has `slot`, `connected`, `steer`, `gas`, `brake`, `action`, `drift`, `item`, `camera`, `flick` (the phone was just jabbed forward), `quaternion` (`[x, y, z, w]`), `path` (`'direct' | 'turn' | 'relay'`) and `rtt` (ms).
+
+### Your own buttons and phone sounds (optional)
+
+Games that pass no `layout` get the default controller. Pass one to choose your own buttons (positions and sizes in % of the sideways phone screen, at most 8) and named sounds, synthesised on the phone (no audio files):
+
+```ts
+const remote = new ThreeRemote({ server, controller, layout: {
+  buttons: [
+    { b: 'gas', label: 'Gas', x: 68, y: 4, w: 30, h: 60 },
+    { b: 'brake', label: 'Brake', x: 68, y: 68, w: 30, h: 28, color: '#5a3a3a' },
+    { b: 'recenter', label: 'Recenter', x: 37, y: 64, w: 26, h: 16 }, // handled on the phone
+  ],
+  sounds: { hit: [{ wave: 'noise', f0: 900, f1: 150, ms: 380, gain: 0.7 }] }, // up to 4 parts each, `delay` in ms
+}});
+remote.sfx(1, 'hit');        // play a sound on player 1's phone
+remote.hum(1, 110, 0.04);    // steady tone (Hz, gain 0..0.5), e.g. an engine; 0 gain stops it
+```
+
+Buttons react when a thumb slides onto them, and several can be held at once. The layout is checked when the game starts and again on the phone; anything invalid is refused.
 
 To pull the package into another game until it's on npm, point at this repo's folders:
 

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import QRCode from 'qrcode';
 import { Host } from 'remote-core';
 
-export { SLOT_COLORS, type Player, type Path, type HostOptions, type Button } from 'remote-core';
+export { SLOT_COLORS, type Player, type Path, type HostOptions, type Button, type Layout, type LayoutButton, type Synth } from 'remote-core';
 
 export class ThreeRemote extends Host {
   /**

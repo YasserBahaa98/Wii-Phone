@@ -29,6 +29,11 @@
     #mid button { width: 100%; padding: 14px; font-size: 20px; }
     #action { background: #666; }
     button.down { filter: brightness(1.5); transform: scale(0.97); }
+    /* A game's own layout: buttons placed in % of the sideways screen. */
+    #game.custom > .col, #game.custom > #mid { display: none; }
+    #game.custom .lb { position: absolute; margin: 0; padding: 4px; font-size: clamp(14px, 5vh, 30px); line-height: 1.1; }
+    #game.custom #top { position: absolute; left: 34%; right: 34%; top: 2%; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+    #game.custom #top #badge { font-size: 34px; line-height: 1; }
 
     /* iOS flips to portrait while you steer; keep the sideways layout by rotating it (--rot set from gravity). */
     @media (orientation: portrait) {
@@ -41,6 +46,7 @@
     <h1>Wii-Phone</h1>
     <button id="start">Tap to start</button>
     <p class="muted">Hold the phone sideways like a steering wheel. When asked, allow motion access.</p>
+    <p class="muted">Some games play sounds on your phone: on iPhone, flip the silent switch on the side so it shows no orange, and turn the volume up.</p>
     <p class="muted">Tip: turn on <b>Portrait Orientation Lock</b> in Control Center (swipe down from the top-right, tap the lock). The controller still shows sideways, and iOS stops re-rotating it while you steer.</p>
     <p class="muted" id="hint" hidden>Your iOS can't keep the screen awake. Set Settings → Display &amp; Brightness → Auto-Lock → Never while playing.</p>
   </div>
@@ -49,18 +55,20 @@
 
   <div id="game" class="screen">
     <div class="col">
-      <button id="drift">Drift</button>
-      <button id="brake">Brake</button>
+      <button id="drift" data-b="drift">Drift</button>
+      <button id="brake" data-b="brake">Brake</button>
     </div>
     <div id="mid">
-      <div id="badge">…</div>
-      <div id="status" class="muted">Connecting…</div>
-      <button id="action">Look back</button>
-      <button id="recenter">Recenter</button>
+      <div id="top">
+        <div id="badge">…</div>
+        <div id="status" class="muted">Connecting…</div>
+      </div>
+      <button id="action" data-b="action">Look back</button>
+      <button id="recenter" data-b="recenter">Recenter</button>
     </div>
     <div class="col">
-      <button id="item">Item</button>
-      <button id="gas">Gas</button>
+      <button id="item" data-b="item">Item</button>
+      <button id="gas" data-b="gas">Gas</button>
     </div>
   </div>
 
