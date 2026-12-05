@@ -65,7 +65,7 @@ function begin() {
     now = fromEuler(e.alpha, e.beta, e.gamma);
     zero ??= now;
     const r = sidewaysRot(now, rot);
-    if (r !== rot) document.documentElement.style.setProperty('--rot', `${(rot = r)}deg`);
+    if (r !== rot) { document.documentElement.style.setProperty('--rot', `${(rot = r)}deg`); flick = new Flick(); } // the screen axes just jumped: not a jab
     const t = performance.now();
     if (flick.feed(toScreen(relative(zero, now), rot), t)) {
       // A jab of the phone: holds the flick button for a moment so the game can't miss it.
@@ -91,7 +91,7 @@ function sendInput(force: boolean) {
 
 // Buttons follow the thumb: each finger holds whichever button is under it now, so sliding
 // from Gas onto Item presses Item. Recenter is local and only acts on a fresh tap.
-const flick = new Flick();
+let flick = new Flick();
 let flickUntil = 0;
 let sounds: Layout['sounds'] & {} = {};
 const held = new Map<number, string>(); // pointer id -> button name ('' = none)
@@ -111,7 +111,7 @@ game.onpointerdown = (e) => {
   unlock();
   const n = nameAt(e.clientX, e.clientY);
   held.set(e.pointerId, n);
-  if (n === 'recenter') { zero = now; sendInput(true); }
+  if (n === 'recenter') { zero = now; flick = new Flick(); sendInput(true); } // re-zeroing jumps the pitch: not a jab
   refresh();
 };
 game.onpointermove = (e) => {
@@ -140,11 +140,11 @@ function applyLayout(l: Layout) {
     game.append(el);
   }
   sounds = l.sounds ?? {};
-  held.clear();
-  refresh();
+  refresh(); // fingers already down keep their buttons (a rejoin mid-race sends the layout again)
 }
 
 function render(s: PadStatus) {
+  if (s.kind !== 'joined') setHum(0, 0); // the game is gone: don't leave its engine droning
   if (s.kind === 'full') return message('The game is full (6 players).');
   if (s.kind === 'down')
     return message("Can't reach the game. Check it's still open on the laptop. If you've played for several hours today, the free daily limit may be used up (it resets at midnight UTC).");
