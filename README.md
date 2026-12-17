@@ -43,6 +43,8 @@ remote.sfx(1, 'hit');        // play a sound on player 1's phone
 remote.hum(1, 110, 0.04);    // steady tone (Hz, gain 0..0.5), e.g. an engine; 0 gain stops it
 ```
 
+Sounds whose name starts with `buzz` also buzz the phone (`buzz-big` and other names ending in `-big` buzz longer). Android uses the Vibration API; iPhone Safari (iOS 18+) gets a system haptic tick from a hidden native switch control, the only haptic a web page can reach there. A `buzz` name doesn't need a sound in the layout: `remote.sfx(1, 'buzz-hit')` just buzzes.
+
 Buttons react when a thumb slides onto them, and several can be held at once. The layout is checked when the game starts and again on the phone; anything invalid is refused.
 
 To pull the package into another game until it's on npm, point at this repo's folders:

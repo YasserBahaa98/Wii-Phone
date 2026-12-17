@@ -1,5 +1,6 @@
 import { BUTTONS, Flick, Pad, ROOM_RE, SLOT_COLORS, fromEuler, relative, shouldSend, sidewaysRot, toScreen, type Button, type Layout, type PadStatus, type Quat, type Sent } from 'remote-core';
 import { play, setHum, unlock } from './sound.ts';
+import { buzz } from './haptic.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 const params = new URLSearchParams(location.search);
@@ -59,7 +60,12 @@ function begin() {
   pad = new Pad(server, room, playerId(), params.has('relay'));
   pad.onstatus = render;
   pad.onlayout = applyLayout;
-  pad.onsfx = (name) => { const s = sounds[name]; if (s) play(s); };
+  pad.onsfx = (name) => {
+    const s = sounds[name];
+    if (s) play(s);
+    // Sounds named buzz* also buzz the phone: buzz-hit, buzz-big (a longer buzz when the name ends in -big)
+    if (name.startsWith('buzz')) buzz(name.endsWith('-big') ? 80 : 20);
+  };
   pad.onhum = setHum;
   addEventListener('deviceorientation', (e) => {
     if (e.alpha == null || e.beta == null || e.gamma == null) return;
