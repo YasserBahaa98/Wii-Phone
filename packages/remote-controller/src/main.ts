@@ -1,4 +1,4 @@
-import { BUTTONS, Flick, Pad, ROOM_RE, SLOT_COLORS, fromEuler, relative, shouldSend, sidewaysRot, toScreen, type Button, type Layout, type PadStatus, type Quat, type Sent } from 'remote-core';
+import { BUTTONS, Flick, conj, mul, Pad, ROOM_RE, SLOT_COLORS, fromEuler, relative, shouldSend, sidewaysRot, toScreen, type Button, type Layout, type PadStatus, type Quat, type Sent } from 'remote-core';
 import { play, setHum, unlock } from './sound.ts';
 import { buzz } from './haptic.ts';
 
@@ -93,7 +93,14 @@ function sendInput(force: boolean) {
   const q: Quat = now && zero ? toScreen(relative(zero, now), rot) : [0, 0, 0, 1];
   if (!force && !shouldSend(last, q, bits, t, fast)) return; // ~30 Hz direct, ~15 Hz relay, paced by sensor events
   last = { q, b: bits, t };
-  pad?.send({ t: 'in', q, b: bits, ts: t });
+  pad?.send(now && zero ? { t: 'in', q, b: bits, ts: t, g: upIn(zero, rot) } : { t: 'in', q, b: bits, ts: t });
+}
+
+/** World up (earth z) in the zero pose's screen axes. */
+function upIn(z: Quat, r: number): [number, number, number] {
+  const v = toScreen(mul(mul(conj(z), [0, 0, 1, 0]), z), r);
+  const n = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / n, v[1] / n, v[2] / n];
 }
 
 // Buttons follow the thumb: each finger holds whichever button is under it now, so sliding

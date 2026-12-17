@@ -151,3 +151,9 @@ test('flick: a sharp pitch of the phone fires once; steering and slow tilts neve
   for (let i = 0; i <= 10; i++) fired += +f.feed(pitch(0.6 + (i < 5 ? i : 10 - i) * 0.12), 2000 + i * 16);
   assert.equal(fired, 1);
 });
+
+test('parsePad keeps a valid up vector and drops a bad one', () => {
+  assert.deepEqual(parsePad({ t: 'in', q: [0, 0, 0, 1], b: 0, ts: 1, g: [0, 1, 0] }), { t: 'in', q: [0, 0, 0, 1], b: 0, ts: 1, g: [0, 1, 0] });
+  assert.deepEqual(parsePad({ t: 'in', q: [0, 0, 0, 1], b: 0, ts: 1, g: [0, 2, 0] }), { t: 'in', q: [0, 0, 0, 1], b: 0, ts: 1 });
+  assert.deepEqual(parsePad({ t: 'in', q: [0, 0, 0, 1], b: 0, ts: 1, g: 'up' }), { t: 'in', q: [0, 0, 0, 1], b: 0, ts: 1 });
+});

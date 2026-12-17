@@ -24,7 +24,7 @@ if (p?.connected) {
 remote.onjoin = (p) => {};            // also onleave, onpress(p, 'gas' | 'brake' | 'action')
 ```
 
-Each `Player` has `slot`, `connected`, `steer`, `gas`, `brake`, `action`, `drift`, `item`, `camera`, `flick` (the phone was just jabbed forward), `quaternion` (`[x, y, z, w]`), `path` (`'direct' | 'turn' | 'relay'`) and `rtt` (ms).
+Each `Player` has `slot`, `connected`, `steer`, `gas`, `brake`, `action`, `drift`, `item`, `camera`, `flick` (the phone was just jabbed forward), `quaternion` (`[x, y, z, w]`), `up` (world up in the recentered pose's axes, so a game can tell yaw from roll however the phone is held; undefined on an older controller), `path` (`'direct' | 'turn' | 'relay'`) and `rtt` (ms).
 
 ### Your own buttons and phone sounds (optional)
 
