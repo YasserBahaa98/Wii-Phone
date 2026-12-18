@@ -24,7 +24,7 @@ if (p?.connected) {
 remote.onjoin = (p) => {};            // also onleave, onpress(p, 'gas' | 'brake' | 'action')
 ```
 
-Each `Player` has `slot`, `connected`, `steer`, `gas`, `brake`, `action`, `drift`, `item`, `camera`, `flick` (the phone was just jabbed forward), `quaternion` (`[x, y, z, w]`), `path` (`'direct' | 'turn' | 'relay'`) and `rtt` (ms).
+Each `Player` has `slot`, `connected`, `steer`, `gas`, `brake`, `action`, `drift`, `item`, `camera`, `flick` (the phone was just jabbed forward), `quaternion` (`[x, y, z, w]`), `up` (world up in the recentered pose's axes, so a game can tell yaw from roll however the phone is held; undefined on an older controller), `path` (`'direct' | 'turn' | 'relay'`) and `rtt` (ms).
 
 ### Your own buttons and phone sounds (optional)
 
@@ -42,6 +42,8 @@ const remote = new ThreeRemote({ server, controller, layout: {
 remote.sfx(1, 'hit');        // play a sound on player 1's phone
 remote.hum(1, 110, 0.04);    // steady tone (Hz, gain 0..0.5), e.g. an engine; 0 gain stops it
 ```
+
+Sounds whose name starts with `buzz` also buzz the phone (`buzz-big` and other names ending in `-big` buzz longer). Android uses the Vibration API; iPhone Safari (iOS 18+) gets a system haptic tick from a hidden native switch control, the only haptic a web page can reach there. A `buzz` name doesn't need a sound in the layout: `remote.sfx(1, 'buzz-hit')` just buzzes.
 
 Buttons react when a thumb slides onto them, and several can be held at once. The layout is checked when the game starts and again on the phone; anything invalid is refused.
 

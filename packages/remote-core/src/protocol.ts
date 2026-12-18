@@ -2,6 +2,7 @@
 // Kept free of DOM types so the Worker can import it too.
 
 export type Quat = [x: number, y: number, z: number, w: number];
+export type Vec3 = [x: number, y: number, z: number];
 export type Cand = { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null };
 
 /** camera: a plain button. flick: a gesture, held for a moment when the phone is jabbed (games choose what it does). */
@@ -28,7 +29,8 @@ export type PadMsg =
   | { t: 'hello' }
   | { t: 'offer'; sdp: string }
   | { t: 'cand'; c: Cand | null }
-  | { t: 'in'; q: Quat; b: number; ts: number }
+  /** g (optional): world up, as a unit vector in the screen axes of the recentered pose. Lets games tell yaw from roll however the phone is held. */
+  | { t: 'in'; q: Quat; b: number; ts: number; g?: Vec3 }
   | { t: 'pong'; ts: number };
 
 /** Game -> phone. `to` is the phone's player id; the Worker routes on it. */
@@ -63,7 +65,10 @@ export function parsePad(v: unknown): PadMsg | null {
       const q = v.q;
       const okQ = Array.isArray(q) && q.length === 4 && q.every((n) => isNum(n) && Math.abs(n) <= 1.0001);
       const okB = Number.isInteger(v.b) && (v.b as number) >= 0 && ((v.b as number) & ~ALL_BITS) === 0;
-      return okQ && okB && isNum(v.ts) ? { t: 'in', q: q as Quat, b: v.b as number, ts: v.ts } : null;
+      if (!(okQ && okB && isNum(v.ts))) return null;
+      const g = v.g;
+      const okG = Array.isArray(g) && g.length === 3 && g.every((n) => isNum(n) && Math.abs(n) <= 1.0001);
+      return okG ? { t: 'in', q: q as Quat, b: v.b as number, ts: v.ts, g: g as Vec3 } : { t: 'in', q: q as Quat, b: v.b as number, ts: v.ts };
     }
   }
   return null;

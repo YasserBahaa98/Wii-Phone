@@ -1,6 +1,6 @@
 // Game side. Opens a room, hands out slots 1-6, answers each phone's WebRTC offer,
 // and merges input arriving over WebRTC or the relay into one Player object per slot.
-import { BUTTONS, MAX_MSG, MAX_PLAYERS, SLOT_COLORS, makeRoomCode, parseLayout, parsePad, type Button, type HostMsg, type Layout, type PadMsg, type Quat } from './protocol.ts';
+import { BUTTONS, MAX_MSG, MAX_PLAYERS, SLOT_COLORS, makeRoomCode, parseLayout, parsePad, type Button, type HostMsg, type Layout, type PadMsg, type Quat, type Vec3 } from './protocol.ts';
 import { steerOf } from './quat.ts';
 
 export type Path = 'direct' | 'turn' | 'relay';
@@ -18,6 +18,8 @@ export interface Player {
   camera: boolean;
   flick: boolean; // the phone was just jabbed (held for a moment)
   quaternion: Quat; // phone rotation since its last recenter, [x, y, z, w]
+  /** World up in the recentered pose's screen axes (x right, y up, z towards you), when the phone sends it. */
+  up?: Vec3;
   path: Path;
   rtt: number; // ms round trip, game -> phone -> game; NaN until measured
 }
@@ -112,6 +114,7 @@ export class Host {
         peer.ts = m.ts;
         const pressed = m.b & ~peer.b;
         peer.b = m.b;
+        if (m.g) p.up = m.g;
         Object.assign(p, { quaternion: m.q, steer: steerOf(m.q), gas: !!(m.b & 1), brake: !!(m.b & 2), action: !!(m.b & 4), drift: !!(m.b & 8), item: !!(m.b & 16), camera: !!(m.b & 32), flick: !!(m.b & 64) });
         for (const [name, bit] of Object.entries(BUTTONS)) if (pressed & bit) this.onpress?.(p, name as Button);
       }
