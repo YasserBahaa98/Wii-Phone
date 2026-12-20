@@ -140,33 +140,118 @@ game.onpointerup = game.onpointercancel = (e) => {
   refresh();
 };
 
+/** Shown until the game sends its own: the classic kart layout. Positions are % of the pad (the sideways screen minus the notch). */
+const DEFAULT_LAYOUT: Layout = {
+  buttons: [
+    { b: 'drift', label: 'Drift', x: 2, y: 4, w: 30, h: 36, color: '#444444' },
+    { b: 'brake', label: 'Brake', x: 2, y: 44, w: 30, h: 52, color: '#444444' },
+    { b: 'action', label: 'Look back', x: 36, y: 44, w: 28, h: 24, color: '#666666' },
+    { b: 'recenter', label: 'Recenter', x: 36, y: 72, w: 28, h: 24, color: '#333333' },
+    { b: 'item', label: 'Item', x: 68, y: 4, w: 30, h: 36 },
+    { b: 'gas', label: 'Gas', x: 68, y: 44, w: 30, h: 52 },
+  ],
+};
+let layout: Layout = DEFAULT_LAYOUT;
+const pad$ = $('pad');
+
 /** The game's own layout replaces the default buttons. Already validated (parseHost). */
 function applyLayout(l: Layout) {
-  game.querySelectorAll('.lb').forEach((el) => el.remove());
-  game.classList.add('custom');
-  game.append($('top'));
+  layout = l;
+  pad$.querySelectorAll('.lb').forEach((el) => el.remove());
   for (const b of l.buttons) {
     const el = document.createElement('button');
     el.className = 'lb';
     el.dataset.b = b.b;
-    el.textContent = b.label;
-    Object.assign(el.style, { left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%`, background: b.color ?? (b.b === 'gas' ? 'var(--c)' : '#444') });
-    game.append(el);
+    el.dataset.size = `${b.w}x${b.h}`;
+    const t = document.createElement('span');
+    t.textContent = b.label;
+    el.append(t);
+    const bg = b.color ?? (b.b === 'gas' ? 'var(--c)' : b.b === 'item' ? 'color-mix(in srgb, var(--c) 70%, #000)' : '#444');
+    Object.assign(el.style, { left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%`, background: bg });
+    pad$.append(el);
   }
   sounds = l.sounds ?? {};
   fitLabels();
   refresh(); // fingers already down keep their buttons (a rejoin mid-race sends the layout again)
 }
+applyLayout(DEFAULT_LAYOUT);
 
-/** Shrink each layout button's label until it fits inside the button (small buttons, long words). */
-function fitLabels() {
-  for (const el of game.querySelectorAll<HTMLElement>('.lb')) {
-    let size = 30;
-    el.style.fontSize = `${size}px`;
-    while (size > 9 && (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight)) el.style.fontSize = `${--size}px`;
+// Label sizes in CSS px. Never below MIN_PX (readable at arm's length), never above MAX_PX (shouty on big buttons).
+const MIN_PX = 13;
+const MAX_PX = 34;
+const WRAP_BELOW_PX = 16; // a one-line label smaller than this may use two lines instead
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** Does the label fit inside its button's padding at this font size? Uses layout sizes, so the portrait rotation doesn't matter. */
+function fits(el: HTMLElement, t: HTMLElement, px: number, wrap: boolean): boolean {
+  el.style.fontSize = `${px}px`;
+  el.classList.toggle('wrap', wrap);
+  const cs = getComputedStyle(el);
+  const w = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const h = el.clientHeight * 0.86; // keep a little air above and below
+  return t.offsetWidth <= w + 0.5 && t.offsetHeight <= h + 0.5 && t.scrollWidth <= t.offsetWidth + 0.5;
+}
+
+/** Largest whole px size from lo to hi that fits, or 0 if not even lo does. */
+function largest(el: HTMLElement, t: HTMLElement, lo: number, hi: number, wrap: boolean): number {
+  if (!fits(el, t, lo, wrap)) return 0;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (fits(el, t, mid, wrap)) lo = mid;
+    else hi = mid - 1;
   }
+  return lo;
+}
+
+/**
+ * Size every label: aim for about a third of the button's height (so big buttons read bigger), shrink to fit on one line,
+ * and only if that would get small, let a label with a space take two lines instead. Buttons of the same size share one size,
+ * so pairs like Reload / Swap match.
+ */
+function fitLabels() {
+  const els = [...pad$.querySelectorAll<HTMLElement>('.lb')];
+  if (!els.length || !pad$.clientWidth) return; // only measurable while on screen
+  const want = new Map<HTMLElement, { px: number; wrap: boolean }>();
+  for (const el of els) {
+    const t = el.firstElementChild as HTMLElement;
+    const target = clamp(Math.round(Math.min(el.clientHeight * 0.34, el.clientWidth * 0.3)), MIN_PX, MAX_PX);
+    const one = largest(el, t, MIN_PX, target, false);
+    const two = /\s/.test(t.textContent ?? '') && one < WRAP_BELOW_PX ? largest(el, t, MIN_PX, target, true) : 0;
+    const pick = two > one ? { px: two, wrap: true } : { px: Math.max(one, MIN_PX), wrap: false };
+    want.set(el, pick);
+  }
+  const shared = new Map<string, number>();
+  for (const el of els) shared.set(el.dataset.size!, Math.min(shared.get(el.dataset.size!) ?? Infinity, want.get(el)!.px));
+  for (const el of els) {
+    el.style.fontSize = `${shared.get(el.dataset.size!)}px`;
+    el.classList.toggle('wrap', want.get(el)!.wrap);
+  }
+  placeTop();
+}
+
+/** Put the player badge in the widest free stretch of the top edge, nearest the middle, so it never covers a button. */
+function placeTop() {
+  const top = $('top');
+  const band = 22; // % of the pad height the badge needs
+  const blocked = layout.buttons.filter((b) => b.y < band).map((b) => [b.x, b.x + b.w] as const).sort((p, q) => p[0] - q[0]);
+  const gaps: [number, number][] = [];
+  let at = 0;
+  for (const [x0, x1] of blocked) { if (x0 > at) gaps.push([at, x0]); at = Math.max(at, x1); }
+  if (at < 100) gaps.push([at, 100]);
+  const score = ([a, b]: [number, number]) => (b - a) - Math.abs((a + b) / 2 - 50) * 0.5;
+  const best = gaps.sort((p, q) => score(q) - score(p))[0] ?? [34, 66];
+  const pad = 1;
+  Object.assign(top.style, { left: `${best[0] + pad}%`, width: `${Math.max(best[1] - best[0] - 2 * pad, 8)}%` });
+  // The status line shrinks (then hides) rather than spilling over a button.
+  const s = $('status');
+  s.style.fontSize = '';
+  s.hidden = false;
+  let px = parseFloat(getComputedStyle(s).fontSize);
+  while (px > 9 && s.scrollWidth > top.clientWidth) s.style.fontSize = `${--px}px`;
+  s.hidden = s.scrollWidth > top.clientWidth;
 }
 addEventListener('resize', fitLabels); // turning the phone changes the button sizes
+document.fonts?.ready.then(fitLabels);
 
 function render(s: PadStatus) {
   if (s.kind !== 'joined') setHum(0, 0); // the game is gone: don't leave its engine droning
@@ -181,6 +266,7 @@ function render(s: PadStatus) {
   }
   $('status').textContent =
     s.kind === 'joined' ? (s.fast ? 'Connected' : 'Connected (relay)') : s.kind === 'lost' ? "Can't reach the game…" : 'Connecting…';
+  placeTop(); // the status text changed length
 }
 
 // Back from lock screen or another app: rejoin the same slot and keep the screen awake again.
