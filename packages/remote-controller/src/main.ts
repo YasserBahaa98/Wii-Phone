@@ -140,6 +140,18 @@ game.onpointerup = game.onpointercancel = (e) => {
   refresh();
 };
 
+// Safari on iPhone ignores user-scalable=no and, often, touch-action: two thumbs on two
+// buttons read as a pinch, and two quick taps on one button read as a double-tap. Either
+// one zooms the page in and cancels the held buttons. The pad only uses pointer events,
+// so the browser's own touch handling is switched off here, where the page can still
+// refuse it. Pointer events fire before touch events, so buttons keep working.
+const noZoom = (e: Event) => e.preventDefault();
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, noZoom, { passive: false });
+game.addEventListener('touchstart', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+game.addEventListener('touchmove', noZoom, { passive: false });
+game.addEventListener('touchend', noZoom, { passive: false }); // no double-tap zoom
+document.addEventListener('dblclick', noZoom, { passive: false });
+
 /** Shown until the game sends its own: the classic kart layout. Positions are % of the pad (the sideways screen minus the notch). */
 const DEFAULT_LAYOUT: Layout = {
   buttons: [
